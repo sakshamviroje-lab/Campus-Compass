@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Campus Compass</title>
+
+    <link rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+    <style>
+
+.route-controls {
+    width: 95%;
+    margin: 20px auto;
+    padding: 20px;
+    background: white;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.route-controls h2 {
+    color: #17365d;
+    text-align: center;
+}
+
+.route-controls select,
+.route-controls button {
+    padding: 12px;
+    border-radius: 6px;
+    font-size: 15px;
+}
+
+.route-controls button {
+    background: #17365d;
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+
+#routeMessage {
+    text-align: center;
+    color: #17365d;
+    font-weight: bold;
+}
+
+* {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+        }
+
+        header {
+            background: #17365d;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        header h1 {
+            margin-bottom: 8px;
+        }
+
+        .map-heading {
+            text-align: center;
+            padding: 18px;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            padding: 10px 15px 20px;
+        }
+
+        input, select, button {
+            padding: 12px;
+            border: 1px solid #bbb;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+
+        input {
+            width: 260px;
+        }
+
+        button {
+            background: #17365d;
+            color: white;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #28558b;
+        }
+
+        #message {
+            text-align: center;
+            color: #17365d;
+            padding: 5px 10px 15px;
+        }
+
+        #map {
+            width: 100%;
+            height: 85vh;
+            min-height: 500px;
+            margin: 0 auto 20px;
+            border: 3px solid #17365d;
+            border-radius: 10px;
+            background: white;
+        }
+
+        @media(max-width: 600px) {
+            input, select, button {
+                width: 100%;
+            }
+
+            #map {
+                width: 100%;
+                height: 90vh;
+                min-height: 500px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Campus Compass</h1>
+    <p>Rajarambapu Institute of Technology</p>
+</header>
+
+<div class="map-heading">
+    <h2>Interactive Campus Map</h2>
+    <p>Find your college location easily</p>
+</div>
+
+<!-- Search and Category Filter -->
+<div class="controls">
+
+
+<!-- Route Navigation Section -->
+<div class="route-controls">
+
+    <h2>Campus Route Navigation</h2>
+
+    <label for="startLocation">Starting Point</label>
+    <select id="startLocation">
+        <option value="gate1">Gate 1</option>
+    </select>
+
+    <label for="endLocation">Destination</label>
+    <select id="endLocation">
+        <option value="library">Library</option>
+    </select>
+
+    <button onclick="findCampusRoute()">
+        Find Shortest Route
+    </button>
+
+    <button onclick="clearCampusRoute()">
+        Clear Route
+    </button>
+
+    <p id="routeMessage"></p>
+
+</div>
+
+    <input
+        type="text"
+        id="searchInput"
+        placeholder="Search location e.g. Library">
+
+    <button onclick="searchLocation()">
+        Search
+    </button>
+
+    <select id="categoryFilter" onchange="filterLocations()">
+        <option value="All">All Categories</option>
+        <option value="Academic">Academic</option>
+        <option value="Administration">Administration</option>
+        <option value="Facilities">Facilities</option>
+        <option value="Food">Food</option>
+        <option value="Outdoor">Outdoor</option>
+        <option value="Entry">Entry</option>
+        <option value="Other">Other</option>
+    </select>
+
+</div>
+
+<p id="message">Search or select a category to explore the campus.</p>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+    // Campus map dimensions
+    const imageWidth = 2688;
+    const imageHeight = 1512;
+    const sourceImageWidth = 1661;
+    const sourceImageHeight = 947;
+    const coordinateScaleX = imageWidth / sourceImageWidth;
+    const coordinateScaleY = imageHeight / sourceImageHeight;
+
+    // Create map
+    const map = L.map('map', {
+        crs: L.CRS.Simple,
+        minZoom: -2,
+        maxZoom: 3,
+        zoomSnap: 0.25
+    });
+
+    const bounds = [
+        [0, 0],
+        [imageHeight, imageWidth]
+    ];
+
+    // Add campus image
+    L.imageOverlay(
+        'assets/campous-map.png',
+        bounds
+    ).addTo(map);
+
+    map.fitBounds(bounds);
+
+    // Convert image pixels to map coordinates
+    function pixelToMap(x, y) {
+        return [
+            imageHeight - (y * coordinateScaleY),
+            x * coordinateScaleX
+        ];
+    }
+
+    // Campus locations
+   
+const locations = [
+
+    // Academic and Administration
+    {id:"library", name:"Central Library", category:"Facilities", x:395, y:382},
+    {id:"mba", name:"MBA", category:"Academic", x:568, y:370},
+    {id:"office", name:"Office", category:"Administration", x:781, y:418},
+    {id:"aiml", name:"AIML Building", category:"Academic", x:1085, y:173},
+    {id:"electrical", name:"Electrical Building", category:"Academic", x:913, y:365},
+    {id:"mechanical", name:"Mechanical Building", category:"Academic", x:1266, y:365},
+    {id:"mainBuilding", name:"Main Building No.1", category:"Academic", x:1085, y:511},
+    {id:"workshop", name:"Workshop No.1", category:"Facilities", x:827, y:130},
+
+    // Food
+    {id:"canteen", name:"Canteen", category:"Food", x:343, y:159},
+    {id:"snack1", name:"Snack Center 1", category:"Food", x:1562, y:269},
+    {id:"snack2", name:"Snack Center 2", category:"Food", x:1562, y:209},
+    {id:"snack3", name:"Snack Center 3", category:"Food", x:620, y:53},
+
+    // Facilities
+    {id:"store", name:"Store", category:"Facilities", x:467, y:118},
+    {id:"gym", name:"Gymnasium", category:"Facilities", x:585, y:164},
+
+    // Outdoor
+    {id:"ritGround", name:"Playground", category:"Outdoor", x:1089, y:363},
+    {id:"garden1", name:"Garden Area 1", category:"Outdoor", x:988, y:635},
+    {id:"garden2", name:"Garden Area 2", category:"Outdoor", x:474, y:635},
+
+    // Entry Gates
+    {id:"gate1", name:"Main Gate 1", category:"Entry", x:1413, y:661},
+    {id:"gate2", name:"Main Gate 2", category:"Entry", x:683, y:665},
+    {id:"gate3", name:"West Entrance", category:"Entry", x:232, y:661},
+
+    // Other Locations
+    {id:"parkingLeft", name:"Scooter Parking", category:"Other", x:98, y:322},
+    {id:"parkingRight", name:"Parking", category:"Other", x:1560, y:410},
+    {id:"security1", name:"Security Cabin 1", category:"Other", x:140, y:641},
+    {id:"security2", name:"Security Cabin 2", category:"Other", x:1290, y:641}
+
+];
+
+    // Store all markers
+    const markerLayer = L.layerGroup().addTo(map);
+
+    let markerList = [];
+
+    // Display markers
+    function displayLocations(list) {
+
+        markerLayer.clearLayers();
+        markerList = [];
+
+        list.forEach(function(location) {
+
+            const marker = L.marker(
+                pixelToMap(location.x, location.y)
+            );
+
+            marker.bindPopup(
+                "<b>" + location.name + "</b><br>" +
+                "Category: " + location.category
+            );
+
+            marker.addTo(markerLayer);
+
+            markerList.push({
+                name: location.name,
+                marker: marker,
+                data: location
+            });
+
+        });
+
+    }
+
+    // Show all locations initially
+    displayLocations(locations);
+
+    // Search location
+    function searchLocation() {
+
+        const searchText = document
+            .getElementById("searchInput")
+            .value.trim().toLowerCase();
+
+        const message = document.getElementById("message");
+
+        if (searchText === "") {
+            message.innerText = "Please enter a location name.";
+            return;
+        }
+
+        const found = locations.find(function(location) {
+            return location.name.toLowerCase().includes(searchText);
+        });
+
+        if (found) {
+
+            // Reset category filter
+            document.getElementById("categoryFilter").value = "All";
+
+            displayLocations(locations);
+
+            const selected = markerList.find(function(item) {
+                return item.name === found.name;
+            });
+
+            map.flyTo(
+                pixelToMap(found.x, found.y),
+                1.5
+            );
+
+            selected.marker.openPopup();
+
+            message.innerText = "Location found: " + found.name;
+
+        } else {
+
+            message.innerText = "Location not found. Try another name.";
+
+        }
+    }
+
+    // Filter by category
+    function filterLocations() {
+
+        const category = document
+            .getElementById("categoryFilter")
+            .value;
+
+        let filteredLocations;
+
+        if (category === "All") {
+            filteredLocations = locations;
+        } else {
+            filteredLocations = locations.filter(function(location) {
+                return location.category === category;
+            });
+        }
+
+        // Keep every location visible while zooming to the selected category.
+        displayLocations(locations);
+
+        document.getElementById("message").innerText =
+            filteredLocations.length + " locations found.";
+
+        const categoryMarkers = category === "All"
+            ? markerList
+            : markerList.filter(function(item) {
+                return item.data.category === category;
+            });
+
+        if (categoryMarkers.length > 0) {
+
+            const group = L.featureGroup(
+                categoryMarkers.map(item => item.marker)
+            );
+
+            map.fitBounds(group.getBounds(), {
+                padding: [30, 30],
+                maxZoom: 1
+            });
+        }
+    }
+
+    // Search when Enter key is pressed
+    document.getElementById("searchInput")
+        .addEventListener("keydown", function(event) {
+
+            if (event.key === "Enter") {
+                searchLocation();
+            }
+
+        });
+
+
+// ==========================================
+// CAMPUS COMPASS - ROUTE NAVIGATION
+// ==========================================
+
+// 1. WALKING ROAD NODES
+
+const routeNodes = {
+    gate1: {x:1413, y:661},
+    gate2: {x:683, y:665},
+    gate3: {x:232, y:661},
+
+    // Bottom walking road
+    leftBottom: {x:296, y:570},
+    centerBottom: {x:684, y:570},
+    rightBottom: {x:1438, y:570},
+
+    // Left walking road
+    leftMiddle: {x:296, y:380},
+    leftTop: {x:296, y:228},
+
+    // Center walking road
+    centerMiddle: {x:684, y:380},
+    centerTop: {x:684, y:228},
+    centerUpper: {x:684, y:130},
+
+    // Right walking road
+    rightMiddle: {x:1438, y:420},
+    rightUpper: {x:1438, y:228},
+
+    // Top walking road
+    topLeft: {x:684, y:56},
+    topMiddle: {x:995, y:56},
+    topRight: {x:1438, y:56},
+
+    // Upper junctions
+    canteenJ: {x:357, y:228},
+    storeJ: {x:468, y:228},
+    gymJ: {x:565, y:228},
+    electricalJ: {x:913, y:228},
+    groundJ: {x:1078, y:228},
+    mechanicalJ: {x:1265, y:228},
+    aimlJ: {x:1115, y:228},
+
+    // Destinations
+    library: {x:395, y:382},
+    mba: {x:568, y:370},
+    office: {x:781, y:418},
+    canteen: {x:343, y:159},
+    store: {x:467, y:118},
+    gym: {x:585, y:164},
+    workshop: {x:827, y:130},
+    aiml: {x:1085, y:173},
+    electrical: {x:913, y:365},
+    mechanical: {x:1266, y:365},
+    ritGround: {x:1089, y:363},
+    mainBuilding: {x:1085, y:511},
+    snack3: {x:620, y:53},
+    snack2: {x:1562, y:209},
+    snack1: {x:1562, y:269},
+    parkingLeft: {x:98, y:322},
+    parkingRight: {x:1560, y:410},
+    garden1: {x:988, y:635},
+    garden2: {x:474, y:635},
+    security1: {x:140, y:641},
+    security2: {x:1290, y:641}
+};
+
+
+// 2. CREATE GRAPH
+
+const campusGraph = {};
+
+Object.keys(routeNodes).forEach(function(node) {
+    campusGraph[node] = [];
+});
+
+
+// 3. ADD WALKING ROAD
+
+function addRoad(from, to) {
+
+    const a = routeNodes[from];
+    const b = routeNodes[to];
+
+    if (!a || !b) {
+        console.error("Invalid road:", from, to);
+        return;
+    }
+
+    const distance = Math.hypot(
+        (b.x - a.x) * coordinateScaleX,
+        (b.y - a.y) * coordinateScaleY
+    );
+
+    campusGraph[from].push({
+        node: to,
+        distance: distance
+    });
+
+    campusGraph[to].push({
+        node: from,
+        distance: distance
+    });
+}
+
+
+// 4. GATE CONNECTIONS
+
+// West Entrance
+addRoad("gate3", "leftBottom");
+
+// Main Gate 1
+addRoad("gate1", "rightBottom");
+
+// Main Gate 2
+addRoad("gate2", "centerBottom");
+
+
+// 5. BOTTOM WALKING ROAD
+addRoad("leftBottom", "centerBottom", true);
+addRoad("centerBottom", "rightBottom", true);
+
+
+// 6. LEFT VERTICAL ROAD
+addRoad("leftBottom", "leftMiddle");
+addRoad("leftMiddle", "leftTop");
+
+
+// 7. RIGHT VERTICAL ROAD
+addRoad("rightBottom", "rightMiddle");
+addRoad("rightMiddle", "rightUpper");
+
+
+// 8. CENTER VERTICAL ROAD
+addRoad("centerBottom", "centerMiddle");
+addRoad("centerMiddle", "centerTop");
+addRoad("centerTop", "centerUpper");
+addRoad("centerUpper", "topLeft");
+
+
+// 9. UPPER HORIZONTAL ROAD
+addRoad("leftTop", "canteenJ", true);
+addRoad("canteenJ", "storeJ", true);
+addRoad("storeJ", "gymJ", true);
+addRoad("gymJ", "centerTop", true);
+
+addRoad("centerTop", "electricalJ", true);
+addRoad("electricalJ", "groundJ", true);
+addRoad("groundJ", "aimlJ", true);
+addRoad("aimlJ", "mechanicalJ", true);
+addRoad("mechanicalJ", "rightUpper", true);
+
+
+// 10. TOP HORIZONTAL ROAD
+addRoad("topLeft", "topMiddle", true);
+addRoad("topMiddle", "topRight", true);
+addRoad("topRight", "rightUpper");
+
+
+// 11. BUILDING CONNECTIONS
+
+// Food and facilities
+addRoad("canteenJ", "canteen");
+addRoad("storeJ", "store");
+addRoad("gymJ", "gym");
+
+// Academic buildings
+addRoad("leftMiddle", "library");
+addRoad("centerBottom", "mba");
+addRoad("centerMiddle", "office");
+
+// Upper buildings
+addRoad("centerUpper", "workshop");
+addRoad("aimlJ", "aiml");
+addRoad("electricalJ", "electrical");
+addRoad("mechanicalJ", "mechanical");
+
+// Ground and Main Building
+addRoad("groundJ", "ritGround");
+addRoad("ritGround", "mainBuilding");
+
+// Snack Centers
+addRoad("topLeft", "snack3");
+addRoad("rightUpper", "snack2");
+addRoad("rightUpper", "snack1");
+
+// Parking
+addRoad("leftMiddle", "parkingLeft");
+addRoad("rightMiddle", "parkingRight");
+
+// Gardens and security cabins
+addRoad("centerBottom", "garden1");
+addRoad("centerBottom", "garden2");
+addRoad("leftBottom", "security1");
+addRoad("rightBottom", "security2");
+
+
+// 12. DIJKSTRA ALGORITHM
+
+function dijkstra(start, destination) {
+
+    const distances = {};
+    const previous = {};
+    const visited = new Set();
+
+    Object.keys(campusGraph).forEach(function(node) {
+        distances[node] = Infinity;
+        previous[node] = null;
+    });
+
+    distances[start] = 0;
+
+    while (visited.size < Object.keys(campusGraph).length) {
+
+        let current = null;
+        let smallest = Infinity;
+
+        Object.keys(distances).forEach(function(node) {
+            if (!visited.has(node) && distances[node] < smallest) {
+                smallest = distances[node];
+                current = node;
+            }
+        });
+
+        if (current === null) break;
+        if (current === destination) break;
+
+        visited.add(current);
+
+        campusGraph[current].forEach(function(edge) {
+
+            if (visited.has(edge.node)) return;
+
+            const newDistance = distances[current] + edge.distance;
+
+            if (newDistance < distances[edge.node]) {
+                distances[edge.node] = newDistance;
+                previous[edge.node] = current;
+            }
+        });
+    }
+
+    if (distances[destination] === Infinity) {
+        return null;
+    }
+
+    const path = [];
+    let current = destination;
+
+    while (current !== null) {
+        path.unshift(current);
+        current = previous[current];
+    }
+
+    return {
+        path: path,
+        distance: distances[destination]
+    };
+}
+
+
+// 13. START AND DESTINATION OPTIONS
+
+const locationOptions = {};
+
+locations.forEach(function(location) {
+    locationOptions[location.id] = location.name;
+});
+
+const startOptions = locationOptions;
+const destinationOptions = locationOptions;
+
+
+// 14. FILL DROPDOWNS
+
+function fillRouteDropdowns() {
+
+    const start = document.getElementById("startLocation");
+    const end = document.getElementById("endLocation");
+
+    start.innerHTML = "";
+    end.innerHTML = "";
+
+    Object.keys(startOptions).forEach(function(id) {
+        start.add(new Option(startOptions[id], id));
+    });
+
+    Object.keys(destinationOptions).forEach(function(id) {
+        end.add(new Option(destinationOptions[id], id));
+    });
+
+    start.value = "gate1";
+    end.value = "library";
+}
+
+fillRouteDropdowns();
+
+
+// 15. ROUTE DISPLAY
+
+let activeRoute = null;
+let routeMarkers = [];
+
+function clearCampusRoute() {
+
+    if (activeRoute) {
+        map.removeLayer(activeRoute);
+        activeRoute = null;
+    }
+
+    routeMarkers.forEach(function(marker) {
+        map.removeLayer(marker);
+    });
+
+    routeMarkers = [];
+
+    document.getElementById("routeMessage").innerText =
+        "Route cleared.";
+}
+
+
+// 16. FIND SHORTEST ROUTE
+
+function findCampusRoute() {
+
+    clearCampusRoute();
+
+    const start = document.getElementById("startLocation").value;
+    const end = document.getElementById("endLocation").value;
+
+    const message = document.getElementById("routeMessage");
+
+    if (!startOptions[start]) {
+        message.innerText = "Please select an open gate.";
+        return;
+    }
+
+    if (!destinationOptions[end]) {
+        message.innerText = "Please select a destination.";
+        return;
+    }
+
+    const result = dijkstra(start, end);
+
+    if (!result) {
+        message.innerText = "No walking route found.";
+        return;
+    }
+
+    const coordinates = result.path.map(function(node) {
+        return pixelToMap(
+            routeNodes[node].x,
+            routeNodes[node].y
+        );
+    });
+
+    activeRoute = L.polyline(coordinates, {
+        color: "#0878E8",
+        weight: 6,
+        opacity: 0.95,
+        lineCap: "round",
+        lineJoin: "round"
+    }).addTo(map);
+
+    const startMarker = L.marker(
+        pixelToMap(routeNodes[start].x, routeNodes[start].y)
+    ).addTo(map).bindPopup(
+        "Starting Point: " + startOptions[start]
+    );
+
+    const endMarker = L.marker(
+        pixelToMap(routeNodes[end].x, routeNodes[end].y)
+    ).addTo(map).bindPopup(
+        "Destination: " + destinationOptions[end]
+    );
+
+    routeMarkers.push(startMarker, endMarker);
+
+    map.fitBounds(activeRoute.getBounds(), {
+        padding: [40, 40]
+    });
+
+    message.innerText =
+        "Route Found: " +
+        startOptions[start] +
+        " → " +
+        destinationOptions[end] +
+        " | Distance: " +
+        result.distance.toFixed(0) +
+        " image pixels";
+}
+
+
+</script>
+
+</body>
+</html>
